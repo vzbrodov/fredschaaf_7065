@@ -4,7 +4,7 @@
 
 [Notebook](damit_photometry.ipynb) for the DAMIT light curve of (7065) Fredschaaf. It fits all 2,292 measurements from nine series together, including Gaia series 50809. Each series has its own brightness zero point in each observing window. The brightness pattern repeats about every 24.28 h. The notebook shows the periodogram and compares the two halves of the folded light curve at twice that period.
 
-Place the [DAMIT JSON export](https://damit.cuni.cz/pages/documentation) at `data/A13081.lc.json` and run the notebook from the repository root.
+Data: [DAMIT JSON export](https://damit.cuni.cz/projects/damit/LightCurves/exportAllForAsteroid/13081/json/A13081.lc.json) 
 
 ## Gaia DR4 along-scan residuals
 
