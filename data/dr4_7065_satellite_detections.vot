@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VOTABLE version="1.4" xmlns="http://www.ivoa.net/xml/VOTable/v1.3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.ivoa.net/xml/VOTable/v1.3 http://www.ivoa.net/xml/VOTable/votable-1.4.xsd">
+<RESOURCE type="results">
+
+<INFO name="JOBID" value="74d087ce-ee83-11f1-983c-bc97e148b76b-O" ucd="meta.id;meta.query"/>
+<INFO name="JOBNAME" value=""/>
+<INFO name="QUERY_STATUS" value="OK"/>
+<INFO name="QUERY" value="SELECT * FROM gaiadr4.astrometric_satellite_detections
+WHERE source_id = -4284896646" ucd="meta.query"/>
+
+<PARAM name="CITATION" ucd="meta.bib" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia-users/credits">
+<DESCRIPTION>How to cite and acknowledge Gaia:</DESCRIPTION>
+</PARAM>
+<PARAM name="RELEASE" ucd="meta.version" datatype="char" arraysize="*" value="Gaia DR4">
+<DESCRIPTION>Gaia data release</DESCRIPTION>
+</PARAM>
+<PARAM name="HELP" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia-users/archive">
+<DESCRIPTION>Tutorials, documentation, and help:</DESCRIPTION>
+</PARAM>
+<PARAM name="ISSUES" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia-users/known-issues">
+<DESCRIPTION>Known issues in the data:</DESCRIPTION>
+</PARAM>
+<PARAM name="DATA" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia/data-access">
+<DESCRIPTION>Gaia data:</DESCRIPTION>
+</PARAM>
+<PARAM name="TERMS" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/esdc/terms-and-conditions">
+<DESCRIPTION>Terms and conditions for use of Gaia data:</DESCRIPTION>
+</PARAM>
+<PARAM name="HOME" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia">
+<DESCRIPTION>Gaia mission home:</DESCRIPTION>
+</PARAM>
+<PARAM name="PUBLISHER" ucd="meta.id;meta.curation" datatype="char" arraysize="*" value="ESA/Gaia/DPAC">
+<DESCRIPTION>Dataset publisher</DESCRIPTION>
+</PARAM>
+<PARAM name="CREATOR" ucd="meta.ref" datatype="char" arraysize="*" value="Gaia Collaboration">
+<DESCRIPTION>Dataset creator</DESCRIPTION>
+</PARAM>
+
+
+<TABLE>
+<FIELD ID="SOURCE_ID" datatype="long" name="source_id" ucd="meta.id;meta.main">
+<DESCRIPTION>Source identifier</DESCRIPTION>
+</FIELD>
+<FIELD datatype="long" name="number_mp" ucd="meta.id.cross">
+<DESCRIPTION>Source number following MPC conventions</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="radius" ucd="phys.size.radius" unit="km">
+<DESCRIPTION>Assumed radius of the minor body</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="radius_error" ucd="stat.error;phys.size.radius" unit="km">
+<DESCRIPTION>Error on the assumed radius</DESCRIPTION>
+</FIELD>
+<FIELD ID="TRANSIT_ID" datatype="long" name="transit_id" ucd="meta.id">
+<DESCRIPTION>Transit Identifier</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="average_gaia_distance" ucd="pos.distance" unit="AU">
+<DESCRIPTION>Average distance of the target</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="average_g_mag" ucd="phot.mag" unit="mag">
+<DESCRIPTION>Average G magnitude of the target</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="average_apparent_diam" ucd="phys.angSize" unit="mas">
+<DESCRIPTION>Apparent diameter of the target</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="wobble_period" ucd="time.period" unit="h">
+<DESCRIPTION>Period of the astrometric signal</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="wobble_period_error" ucd="stat.stdev" unit="h">
+<DESCRIPTION>Standard deviation of the wobble period</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="confidence_interval_period" ucd="stat.error" unit="h">
+<DESCRIPTION>Confidence interval for the wobble period</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="wobble_amplitude" ucd="phys.angSize" unit="mas">
+<DESCRIPTION>Amplitude of the astrometric signal</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="wobble_amplitude_error" ucd="stat.stdev" unit="mas">
+<DESCRIPTION>Standard deviation of the wobble amplitude</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="confidence_interval_amplitude" ucd="stat.error" unit="mas">
+<DESCRIPTION>Confidence interval for the wobble amplitude</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="p_value" ucd="stat.probability">
+<DESCRIPTION>Probability of noise-only detection</DESCRIPTION>
+</FIELD>
+<FIELD datatype="float" name="wobble_snr" ucd="stat.snr">
+<DESCRIPTION>Signal-to-noise ratio of the detected wobble</DESCRIPTION>
+</FIELD>
+<DATA>
+<BINARY2>
+<STREAM encoding='base64'>
+AAD/////AJmqegAAAAAAABuZQP+l4z2XjVAAh/U+4iBhHz/z989Bix64QTjtkUK+
+K4U/YcrBQCrQ5UCL1wo+peNUQDoMSj8AxJxBjI9cAAD/////AJmqegAAAAAAABuZ
+QP+l4z2XjVAA+lmg98CXhkBXO2RBkx64QNGZmkEhocs/S8aoP2UeuD9H754+XCj2
+Pu4Ue0JLp/A/yPXD
+</STREAM>
+</BINARY2>
+</DATA>
+</TABLE>
+</RESOURCE>
+<RESOURCE type="meta" utype="adhoc:service" name="ancillary">
+    <DESCRIPTION>Retrieve DataLink file containing ancillary data for source</DESCRIPTION>
+    <PARAM name="standardID" datatype="char" arraysize="*" value="ivo://ivoa.net/std/DataLink#links-1.0"/>
+    <PARAM name="accessURL" datatype="char" arraysize="*" value="https://gea.esac.esa.int/data-server/datalink/links"/>
+    <PARAM name="contentType" datatype="char" arraysize="*" value="application/x-votable+xml;content=datalink"/>
+    <GROUP name="inputParams">
+        <PARAM name="TRANSIT"  datatype="long" value="" ref="TRANSIT_ID"/>
+    </GROUP>
+</RESOURCE>
+</VOTABLE>
