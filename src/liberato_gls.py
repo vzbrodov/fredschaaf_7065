@@ -227,6 +227,93 @@ def h1_quality_factor(
     }
 
 
+def two_period_recovery(
+    scan: ResidualizedGLS,
+    periods_hours: np.ndarray,
+    semiamplitudes_mas: np.ndarray,
+    observed_values: np.ndarray,
+    trials: int,
+    seed: int,
+    *,
+    tolerance_cycles_per_day: float = 0.10,
+) -> pd.DataFrame:
+    """Recover injected sinusoids on the full grid and at two exact frequencies."""
+    frequencies = 24.0 / np.asarray(periods_hours, float)
+    if len(frequencies) != 2 or len(semiamplitudes_mas) != 2:
+        raise ValueError("Supply exactly two period and semiamplitude pairs")
+    if frequencies[0] - frequencies[1] <= 2 * tolerance_cycles_per_day:
+        raise ValueError("Frequency windows must be ordered and disjoint")
+    fixed_scan = ResidualizedGLS(
+        scan.time, scan.sigma, frequencies, base=scan.base_q * scan.sigma[:, None]
+    )
+    def fixed_comparison(values):
+        short, long = fixed_scan.power(values)
+        white = values / scan.sigma[:, None]
+        white -= scan.base_q @ (scan.base_q.T @ white)
+        delta_chi2 = (short - long) * np.sum(white**2, axis=0)
+        return short, long, delta_chi2
+
+    _, _, observed_delta_chi2 = fixed_comparison(observed_values[:, None])
+    observed_delta_chi2 = float(observed_delta_chi2.item())
+    centered = scan.time - scan.time.mean()
+    labels = ("short", "long")
+    rows = []
+    for injection, frequency, amplitude in zip(
+        labels, frequencies, semiamplitudes_mas, strict=True
+    ):
+        # Pair the phases and standardized random errors across the two injections.
+        rng = np.random.default_rng(seed)
+        full_counts = np.zeros(3, int)
+        fixed_counts = np.zeros(3, int)
+        observed_gap_count = 0
+        for start in range(0, trials, 128):
+            size = min(128, trials - start)
+            phase = rng.uniform(0.0, 2.0 * np.pi, size=size)
+            values = amplitude * np.sin(2 * np.pi * frequency * centered[:, None] + phase)
+            values += rng.normal(size=values.shape) * scan.sigma[:, None]
+            values += rng.laplace(0.02, 0.19, size=size)[None, :]
+            recovered = scan.frequency[np.argmax(scan.power(values), axis=0)]
+            distances = np.abs(recovered[:, None] - frequencies)
+            within = distances <= tolerance_cycles_per_day
+            full_counts[:2] += within.sum(axis=0)
+            full_counts[2] += np.count_nonzero(~within.any(axis=1))
+
+            short, long, delta_chi2 = fixed_comparison(values)
+            fixed_counts += (
+                np.count_nonzero(short > long),
+                np.count_nonzero(long > short),
+                np.count_nonzero(short == long),
+            )
+            observed_gap_count += np.count_nonzero(delta_chi2 >= observed_delta_chi2)
+        for search, outcomes, counts in (
+            ("full grid", (*labels, "other"), full_counts),
+            ("fixed frequencies", (*labels, "tie"), fixed_counts),
+            ("observed fixed gap", ("at least observed",), (observed_gap_count,)),
+        ):
+            for outcome, count in zip(outcomes, counts, strict=True):
+                fraction = count / trials
+                z = 1.959963984540054
+                denominator = 1 + z**2 / trials
+                center = (fraction + z**2 / (2 * trials)) / denominator
+                half_width = z * np.sqrt(
+                    fraction * (1 - fraction) / trials + z**2 / (4 * trials**2)
+                ) / denominator
+                rows.append({
+                    "injection": injection,
+                    "input_period_h": 24.0 / frequency,
+                    "input_semiamplitude_mas": amplitude,
+                    "search": search,
+                    "recovered": outcome,
+                    "count": count,
+                    "trials": trials,
+                    "fraction": fraction,
+                    "wilson95_low": max(0.0, center - half_width),
+                    "wilson95_high": min(1.0, center + half_width),
+                    "observed_delta_chi2_long_minus_short": observed_delta_chi2,
+                })
+    return pd.DataFrame(rows)
+
+
 def ci_algorithm(
     scan: ResidualizedGLS,
     time: np.ndarray,

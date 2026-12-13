@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VOTABLE version="1.4" xmlns="http://www.ivoa.net/xml/VOTable/v1.3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.ivoa.net/xml/VOTable/v1.3 http://www.ivoa.net/xml/VOTable/votable-1.4.xsd">
+<RESOURCE type="results">
+
+<INFO name="JOBID" value="fee257e5-ee5a-11f1-983c-bc97e148b76b-O" ucd="meta.id;meta.query"/>
+<INFO name="JOBNAME" value=""/>
+<INFO name="QUERY_STATUS" value="OK"/>
+<INFO name="QUERY" value="SELECT *
+FROM gaiadr4.sso_source
+WHERE number_mp = 7065 AND type = 3" ucd="meta.query"/>
+
+<PARAM name="CITATION" ucd="meta.bib" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia-users/credits">
+<DESCRIPTION>How to cite and acknowledge Gaia:</DESCRIPTION>
+</PARAM>
+<PARAM name="RELEASE" ucd="meta.version" datatype="char" arraysize="*" value="Gaia DR4">
+<DESCRIPTION>Gaia data release</DESCRIPTION>
+</PARAM>
+<PARAM name="HELP" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia-users/archive">
+<DESCRIPTION>Tutorials, documentation, and help:</DESCRIPTION>
+</PARAM>
+<PARAM name="ISSUES" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia-users/known-issues">
+<DESCRIPTION>Known issues in the data:</DESCRIPTION>
+</PARAM>
+<PARAM name="DATA" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia/data-access">
+<DESCRIPTION>Gaia data:</DESCRIPTION>
+</PARAM>
+<PARAM name="TERMS" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/esdc/terms-and-conditions">
+<DESCRIPTION>Terms and conditions for use of Gaia data:</DESCRIPTION>
+</PARAM>
+<PARAM name="HOME" ucd="meta.ref.url" datatype="char" arraysize="*" value="https://www.cosmos.esa.int/web/gaia">
+<DESCRIPTION>Gaia mission home:</DESCRIPTION>
+</PARAM>
+<PARAM name="PUBLISHER" ucd="meta.id;meta.curation" datatype="char" arraysize="*" value="ESA/Gaia/DPAC">
+<DESCRIPTION>Dataset publisher</DESCRIPTION>
+</PARAM>
+<PARAM name="CREATOR" ucd="meta.ref" datatype="char" arraysize="*" value="Gaia Collaboration">
+<DESCRIPTION>Dataset creator</DESCRIPTION>
+</PARAM>
+
+
+<TABLE>
+<FIELD datatype="long" name="solution_id" ucd="meta.version">
+<DESCRIPTION>Solution Identifier</DESCRIPTION>
+</FIELD>
+<FIELD ID="SOURCE_ID" datatype="long" name="source_id" ucd="meta.id;meta.main">
+<DESCRIPTION>Source identifier</DESCRIPTION>
+</FIELD>
+<FIELD datatype="long" name="number_mp" ucd="meta.id.cross">
+<DESCRIPTION>Source number following MPC conventions</DESCRIPTION>
+</FIELD>
+<FIELD arraysize="*" datatype="char" name="denomination" ucd="meta.id.cross">
+<DESCRIPTION>Standard MPC denomination</DESCRIPTION>
+</FIELD>
+<FIELD datatype="short" name="type" ucd="meta.code.class">
+<DESCRIPTION>Object type</DESCRIPTION>
+</FIELD>
+<FIELD datatype="int" name="n_observations" ucd="meta.number">
+<DESCRIPTION>Number of observations</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="epoch_state_vector" ucd="time.epoch" unit="d">
+<DESCRIPTION>TCB epoch for the state vector</DESCRIPTION>
+</FIELD>
+<FIELD arraysize="*" datatype="double" name="orbital_elements_var_covar_matrix" ucd="stat.covariance">
+<DESCRIPTION>Variance-covariance matrix on elliptical elements at reference Epoch</DESCRIPTION>
+</FIELD>
+<FIELD arraysize="*" datatype="double" name="h_state_vector" ucd="pos">
+<DESCRIPTION>Heliocentric State Vector at reference Epoch</DESCRIPTION>
+</FIELD>
+<FIELD arraysize="*" datatype="double" name="h_state_vector_var_covar_matrix" ucd="stat.covariance">
+<DESCRIPTION>Covariance matrix of the State Vector</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="arc_length" ucd="time.interval" unit="d">
+<DESCRIPTION>Orbital arc length spanned by the observations</DESCRIPTION>
+</FIELD>
+<FIELD datatype="int" name="n_observations_fit" ucd="meta.number">
+<DESCRIPTION>Number of observations used for the orbital fit</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="spin_period" ucd="time.period.rotation" unit="h">
+<DESCRIPTION>Rotation period</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="spin_period_error" ucd="stat.error;time.period.rotation" unit="h">
+<DESCRIPTION>Error in rotation period</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="pole_long" ucd="pos.ecliptic.lon" unit="deg">
+<DESCRIPTION>Pole longitude</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="pole_long_error" ucd="stat.error;pos.ecliptic.lon" unit="deg">
+<DESCRIPTION>Error in pole longitude</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="pole_long2" ucd="pos.ecliptic.lon" unit="deg">
+<DESCRIPTION>Pole Longitude second solution</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="pole_lat" ucd="pos.ecliptic.lat" unit="deg">
+<DESCRIPTION>Pole latitude</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="pole_lat_error" ucd="stat.error;pos.ecliptic.lat" unit="deg">
+<DESCRIPTION>Error in pole latitude</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="pole_lat2" ucd="pos.ecliptic.lat" unit="deg">
+<DESCRIPTION>Pole Latitude second solution</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="ba_ratio" ucd="phys.size.axisRatio">
+<DESCRIPTION>b/a axial ratio</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="ba_ratio_error" ucd="stat.error;phys.size.axisRatio">
+<DESCRIPTION>Error in b/a axial ratio</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="ba_ratio2" ucd="phys.size.axisRatio">
+<DESCRIPTION>b/a axial ratio second solution</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="ca_ratio" ucd="phys.size.axisRatio">
+<DESCRIPTION>c/a axial ratio</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="ca_ratio_error" ucd="stat.error;phys.size.axisRatio">
+<DESCRIPTION>Error in c/a axial ratio</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="ca_ratio2" ucd="phys.size.axisRatio">
+<DESCRIPTION>c/a axial ratio second solution</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="phot_inv_sol_residuals" ucd="stat.fit.residual" unit="mag">
+<DESCRIPTION>Average residuals of photometry inversion solution</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="mag_phase_slope" ucd="stat.fit.param" unit="mag.deg**-1">
+<DESCRIPTION>Slope of mag-phase</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="mag_phase_slope_error" ucd="stat.fit.param" unit="mag.deg**-1">
+<DESCRIPTION>Error in slope of mag-phase</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="mag_phase_slope2" ucd="stat.fit.param" unit="mag.deg**-1">
+<DESCRIPTION>Slope of mag-phase second solution</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="extrapolated_mag" ucd="phot.mag;em.opt" unit="mag">
+<DESCRIPTION>Magnitude extrapolated at phase angle equal to zero</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="extrapolated_mag_error" ucd="phot.mag;em.opt" unit="mag">
+<DESCRIPTION>Error on the magnitude extrapolated at phase angle equal to zero</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="ref_epoch_phot" ucd="time.epoch" unit="d">
+<DESCRIPTION>Epoch of the first accepted transit of the object  selected for the computation of the photometric inversion</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="phi0" ucd="time.period.rotation;time.phase">
+<DESCRIPTION>Reference rotational phase</DESCRIPTION>
+</FIELD>
+<FIELD datatype="double" name="phi02" ucd="time.period.rotation;time.phase">
+<DESCRIPTION>Reference rotational phase second solution</DESCRIPTION>
+</FIELD>
+<FIELD datatype="int" name="n_photometry_transits" ucd="meta.number">
+<DESCRIPTION>Number of transits used for the photometric inversion</DESCRIPTION>
+</FIELD>
+<FIELD datatype="short" name="phot_inversion_flags" ucd="meta.number">
+<DESCRIPTION>Flags on the results of the photometric inversion</DESCRIPTION>
+</FIELD>
+<FIELD datatype="int" name="n_spectra" ucd="meta.number">
+<DESCRIPTION>Number of epoch spectra used to compute the average</DESCRIPTION>
+</FIELD>
+<FIELD datatype="short" name="taxonomic_class" ucd="meta.code.class">
+<DESCRIPTION>Asteroid taxonomic classification</DESCRIPTION>
+</FIELD>
+<FIELD arraysize="*" datatype="double" name="taxonomic_class_probabilities" ucd="stat.probability">
+<DESCRIPTION>Probability of alternative classifications</DESCRIPTION>
+</FIELD>
+<DATA>
+<BINARY2>
+<STREAM encoding='base64'>
+AACSRCA51SPPpFegIf////8Amap6AAAAAAAAG5kAAAAKZnJlZHNjaGFhZgADAAAC
+c0CknAAAAAAAAAAAFTwZEUVf0Nt6u4QlSGfHUmg74y4g5OL0SrwgQSxo6wYePFoP
+f3dtyEa8V/kDG9ZjojvyX8bFPf3iO8lASojzmr48AvqpHe73QLv8bG0i8zFJu+Id
+y0ZxhmU8AZ4R7Rot1rwmayDpebRePDtRWoThQES8MQfnI4wShzxjfR9PFqE4vGhc
+L0Pq1XI8Rbo0MW7R0jymkwAkF/sNvKUEDpf3gQk8pKC6zS5rHwAAAAa/vOpKzlyS
+OEAFHj2Pi5fHP+iT3XgJS6a/hVDSMv+77j8WZOUKfAcWvz022MZkf3IAAAAVPE4r
+LJCtEiG7y4HT2YGEMLwasImVxw8qu5sl+O0farw7wdk61+FhCDuwvUZiuq7TPCyG
+gbq1TRU7obe9nSjayDusbKlgtxwLO06s6DzeoK87mSi8pM/P+zw3Pg0OnRxLO6C2
+3p3XRqW7hjtEm3yVQ7ug2ORPYbTrOzKqemVA8pK7A2ScFOyKMjrzt12GJqTcOzl6
+KCbMLhQ7HHSWMpvtZTsu/Bz4cqZQQJ0Qdmph9P0AAAJtQEg/IiuN1nQ/Xx53UfaA
+AEBuyVKZ6eNcQCQAAAAAAAB/+AAAAAAAAEBLP0HB1NNQQCQAAAAAAAB/+AAAAAAA
+AD/ot4zgvSjKP6mZmZmZmZp/+AAAAAAAAD/ef9r4NGv/P6mZmZmZmZp/+AAAAAAA
+AD+ocS9Y4Ry9P6KB90Zfw+8/dHrhR64Ue3/4AAAAAAAAQCpIP6mIaZ8/pevn0GOV
+jUCrcstplTYJP+CHk663eJh/+AAAAAAAAAAAAE0AAAAAACkAHQAAACE/VYEN1hBS
+gz7zUMWqbs4SPzyuj6MTg+0/RUxHe8J5Tz8cKUTUPC9bPwRCVFOmWkE/A1bvjESL
+Yj8M5kduM0GJP4srVylrwUw/PZ55jAmdxj9Yl7uQFOSqPy2xZpBK0xA/JCE3mVzU
+cD8oP0Nxm6uCP039r9Ahdf0/Nu2h7hd6XD9AVFHM/6JwPxkYR1FcTwI/PnfR+X3/
+WT8drYxFy3TwPyCcsos6dSA/Lcp4f37vUT89Eyk20rEBPx4QAT0nK1s/TUVYBUhW
+Sj86M25Ki8v5PxoIxbewKmI/hFCFLwcttz/uvBAt6dTMP3iefeY3Qtw/MClo2qmC
+PT8Js/0+O1KKPyGojMFCAQg=
+</STREAM>
+</BINARY2>
+</DATA>
+</TABLE>
+</RESOURCE>
+<RESOURCE type="meta" utype="adhoc:service" name="ancillary">
+    <DESCRIPTION>Retrieve DataLink file containing ancillary data for source</DESCRIPTION>
+    <PARAM name="standardID" datatype="char" arraysize="*" value="ivo://ivoa.net/std/DataLink#links-1.0"/>
+    <PARAM name="accessURL" datatype="char" arraysize="*" value="https://gea.esac.esa.int/data-server/datalink/links"/>
+    <PARAM name="contentType" datatype="char" arraysize="*" value="application/x-votable+xml;content=datalink"/>
+    <GROUP name="inputParams">
+        <PARAM name="ID"  datatype="long"  value="" ref="SOURCE_ID"/>
+        <PARAM name="RELEASE" datatype="char" arraysize="*" value="Gaia DR4"/>
+    </GROUP>
+</RESOURCE>
+</VOTABLE>
