@@ -35,15 +35,15 @@ class Profile:
         self.y = y - self.space @ (self.space.T @ y)
         self.null = self.y @ self.y
 
-    def grid(self, frequencies):
-        scores = np.empty((len(frequencies), len(ORDERS)))
+    def grid(self, frequencies, *, orders=ORDERS):
+        scores = np.empty((len(frequencies), len(orders)))
         for start in range(0, len(frequencies), 128):
             batch = frequencies[start:start + 128]
-            x = waves(self.time, batch, np.array(ORDERS[-1]), self.phase_offset) * self.root[:, None]
+            x = waves(self.time, batch, np.array(orders[-1]), self.phase_offset) * self.root[:, None]
             x -= self.space @ (self.space.T @ x)
             gram = np.swapaxes(x, -1, -2) @ x
             rhs = np.swapaxes(x, -1, -2) @ self.y
-            for column, harmonics in enumerate(ORDERS):
+            for column, harmonics in enumerate(orders):
                 n = 2 * len(harmonics)
                 right = rhs[:, :n, None]
                 coefficients = np.linalg.solve(gram[:, :n, :n], right)
@@ -130,6 +130,37 @@ def phase_offset(data, pole):
 def frequencies(lo, hi, span):
     start, end = 24 / hi, 24 / lo
     return np.linspace(start, end, int(np.ceil((end - start) * span * 8)) + 1)
+
+
+def plot_period_search(data, lower, upper):
+    """Scan the same trial periods with one and two harmonics."""
+    frequency = frequencies(lower, upper, data.time.max())
+    profile = Profile(data, weights(data, "MPC + floor"), design(data))
+    orders = ORDERS[:2]
+    scores = profile.grid(frequency, orders=orders)
+    periods = 24 / frequency
+    fig, axes = plt.subplots(2, 1, figsize=(8.2, 5.5), sharex=True, sharey=True,
+                             layout="constrained")
+    results = []
+    for column, (ax, harmonics, title) in enumerate(zip(
+        axes, orders, ("One harmonic", "Two harmonics"), strict=True
+    )):
+        dof = len(data) - profile.space.shape[1] - 2 * len(harmonics)
+        minima = ranked_minima(profile, frequency, scores[:, column], harmonics)[:3]
+        ax.plot(periods, scores[:, column] / dof, color="#225d82", lw=0.7, rasterized=True)
+        for rank, (chi2, period) in enumerate(minima, start=1):
+            results.append({"harmonics": len(harmonics), "rank": rank, "period_h": period,
+                            "reduced_chi2": chi2 / dof})
+        best_score, best_period = minima[0]
+        best = best_score / dof
+        ax.scatter(best_period, best, color="#a53925", zorder=4, label=f"{best_period:.3f} h")
+        ax.set(title=title, ylabel=r"Reduced $\chi^2$", xscale="log", xlim=(lower, upper))
+        ax.grid(axis="y", alpha=0.2)
+        ax.legend(frameon=False)
+    ticks = [lower, *(tick for tick in (8, 12, 24, 48) if lower < tick < upper), upper]
+    axes[-1].set(xlabel="Trial period (h)")
+    axes[-1].set_xticks(ticks, labels=[f"{tick:g}" for tick in ticks])
+    return fig, pd.DataFrame(results)
 
 
 def forecast(data, weight_label, geometry, intervals):
