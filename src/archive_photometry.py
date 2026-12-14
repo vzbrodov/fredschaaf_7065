@@ -79,12 +79,15 @@ def ranked_minima(profile, frequencies, scores, harmonics):
     return ranked
 
 
-def prepared(path):
+def prepared(path, *, all_reported_errors=False):
     all_points = pd.read_csv(path, dtype={"station": str}).sort_values("emission_jd_tdb")
-    data = all_points.loc[all_points.sigma_mag.notna() & all_points.band.notna() &
-                          all_points["mode"].eq("CCD")].copy()
+    usable = all_points.sigma_mag.gt(0) & np.isfinite(all_points.sigma_mag) & all_points.band.notna()
+    if not all_reported_errors:
+        usable &= all_points["mode"].eq("CCD")
+    data = all_points.loc[usable].copy()
     data["calibration"] = data[["station", "band", "photcat"]].fillna("?").agg("/".join, axis=1)
-    data = data.loc[data.groupby("calibration").sigma_mag.transform("size").ge(25)].copy()
+    if not all_reported_errors:
+        data = data.loc[data.groupby("calibration").sigma_mag.transform("size").ge(25)].copy()
     data["time"] = data.emission_jd_tdb - data.emission_jd_tdb.min()
     data["magnitude"] = data.m_1au_mag
     data["window"] = data.time.diff().gt(75).cumsum()
@@ -124,32 +127,9 @@ def phase_offset(data, pole):
     return -np.arctan2(bisector[:, 1], bisector[:, 0]) / (2 * np.pi)
 
 
-def write_selection(output, data):
-    selected = data[["archive_id", "calibration", "window", "night"]].assign(
-        sigma_mpc_mag=data.sigma_mag,
-        sigma_with_floor_mag=np.hypot(data.sigma_mag, FLOOR),
-        night_weight_mag_inv2=weights(data, "MPC + floor, nights"))
-    selected.to_csv(output / "period_selection.csv", index=False)
-
-
 def frequencies(lo, hi, span):
     start, end = 24 / hi, 24 / lo
     return np.linspace(start, end, int(np.ceil((end - start) * span * 8)) + 1)
-
-
-def summarize(data, label, weight_label, geometry, intervals, full_grid=None):
-    weight = weights(data, weight_label)
-    profile = Profile(data, weight, design(data), phase_offset(data, POLES[geometry]))
-    records = []
-    for family, freq in intervals.items():
-        scores = full_grid if family == "all" and full_grid is not None else profile.grid(freq)
-        for column, harmonics in enumerate(ORDERS):
-            best = ranked_minima(profile, freq, scores[:, column], harmonics)
-            for rank, (score, period) in enumerate(best[:8] if family == "all" else best[:1], start=1):
-                records.append(dict(sample=label, weights=weight_label, geometry=geometry, family=family,
-                    order=len(harmonics), rank=rank, n=len(data), period_h=period, score=score,
-                    null_score=profile.null, rms_mag=np.sqrt(score / weight.sum())))
-    return pd.DataFrame(records)
 
 
 def forecast(data, weight_label, geometry, intervals):
@@ -190,81 +170,90 @@ def forecast(data, weight_label, geometry, intervals):
     return pd.DataFrame(records)
 
 
-def plot_periodogram(output, profile, freq, scores, minima, order, filename):
-    fig, ax = plt.subplots(figsize=(9, 3.2), layout="constrained")
-    peaks = minima.loc[minima["order"].eq(order) & minima["rank"].le(2)]
-    degrees_of_freedom = len(profile.time) - profile.space.shape[1] - 2 * order
-    ax.plot(24 / freq, scores[:, order - 1] / degrees_of_freedom,
-            color="#225d82", lw=0.7, rasterized=True)
-    ax.scatter(peaks.period_h, peaks.score / degrees_of_freedom, color="#a53925", zorder=4)
-    ax.set(xscale="log", xlim=(24 / freq[-1], 24 / freq[0]),
-           title="One harmonic" if order == 1 else "Two harmonics",
-           xlabel="Trial period (h)", ylabel=r"Reduced $\chi^2$")
-    ticks = [4, 8, 12, 24, 48, 96, 200]
-    ax.set_xticks(ticks, labels=[str(tick) for tick in ticks])
-    ax.grid(axis="y", alpha=0.2)
-    fig.savefig(output / filename, dpi=200)
-    return fig
+def compare_rotation_halves(data):
+    """Fit the long cycle and compare both hypotheses on held-out seasons."""
+    interval = frequencies(*FAMILIES["48 h"], data.time.max())
+    profile = Profile(data, weights(data, "MPC + floor"), design(data))
+    _, period = ranked_minima(profile, interval, profile.grid(interval)[:, 1], ORDERS[1])[0]
+    trial = 24 / period
+    full_score, full_coefficients, _ = profile.fit(trial, ORDERS[1])
+    even_score, even_coefficients, _ = profile.fit(trial, (2,))
+    phase = (profile.time * trial) % 1
+
+    # Put every group on the scale of the largest calibration group at one phase angle.
+    group = data.calibration.value_counts().index[0]
+    indices = np.flatnonzero(data.calibration.eq(group))
+    angles = data.phase_deg.to_numpy()[indices]
+    reference_index = indices[np.argmin(np.abs(angles - np.median(angles)))]
+    reference_point = data.iloc[reference_index]
+    station, band, angle = reference_point[["station", "band", "phase_deg"]]
+    reference_mag = profile.baseline[reference_index] @ full_coefficients[:-4]
+    adjusted = profile.magnitude - profile.baseline @ full_coefficients[:-4] + reference_mag
+    curves = (np.r_[reference_mag, even_coefficients[-2:]],
+              np.r_[reference_mag, full_coefficients[-4:]])
+
+    held = forecast(data, "MPC + floor, nights", "time only", {"48 h": interval})
+    held = held.loc[held["order"].eq(2)]
+    totals = held.groupby("family")[["score", "weight", "n"]].sum()
+    comparison = []
+    for family, score, n_harmonics, period_hours in [
+        ("48 h, even", even_score, 1, period / 2),
+        ("48 h", full_score, 2, period),
+    ]:
+        dof = len(data) - profile.space.shape[1] - 2 * n_harmonics
+        comparison.append({
+            "family": family, "period_h": period_hours, "reduced_chi2": score / dof,
+            "held_rms_mag": np.sqrt(totals.at[family, "score"] / totals.at[family, "weight"]),
+            "n_held": int(totals.at[family, "n"]),
+        })
+    return pd.DataFrame(comparison), phase, adjusted, curves, (station, band, angle)
 
 
-def plot_phase_fold(output, profile, minima, data):
-    fig, ax = plt.subplots(figsize=(9, 3.3), layout="constrained")
-    best = minima.query("order == 2 and rank == 1").iloc[0]
-    # Preserve the magnitude scale in one native passband and calibration group.
-    sample = data.calibration.value_counts().index[0]
-    mask = data.calibration.eq(sample).to_numpy()
-    freq_best = 24 / best.period_h
-    _, coeff, _ = profile.fit(freq_best, ORDERS[1])
-    phase = (profile.time * freq_best) % 1
-    reference = data.loc[mask, "phase_deg"].median()
-    row = np.flatnonzero(mask)[np.argmin(np.abs(data.loc[mask, "phase_deg"] - reference))]
-    zero_point = profile.baseline[row] @ coeff[:-4]
-    magnitude = profile.magnitude[mask] - profile.baseline[mask] @ coeff[:-4] + zero_point
-    ax.errorbar(phase[mask], magnitude, data.loc[mask, "sigma_mag"].to_numpy(),
-                fmt=".", color="#447c98", ms=3, lw=0.5, alpha=0.35, rasterized=True)
-    p = np.linspace(0, 1, 400)
-    curve = zero_point + waves(p, 1., np.array(ORDERS[1])) @ coeff[-4:]
-    ax.plot(p, curve, lw=1.8, color="#a53925", label="Two-harmonic fit")
-    ax.set(xlabel=f"Phase at trial period {best.period_h:.3f} h",
-           ylabel=f"Adjusted {data.loc[mask, 'band'].iloc[0]} magnitude")
-    ax.set_title(f"MPC station {data.loc[mask, 'station'].iloc[0]}", loc="left")
-    ax.invert_yaxis()
-    ax.legend(frameon=False)
-    fig.savefig(output / "archive_phase_fold.pdf")
-    return fig
+def phase_bin_means(phase, magnitude, point_weights, night_codes, draws, n_bins):
+    bins = (phase * n_bins).astype(int)
+    weighted_magnitude = np.zeros((draws.shape[1], n_bins))
+    bin_weights = np.zeros_like(weighted_magnitude)
+    np.add.at(weighted_magnitude, (night_codes, bins), point_weights * magnitude)
+    np.add.at(bin_weights, (night_codes, bins), point_weights)
+
+    n_nights = (bin_weights > 0).sum(axis=0)
+    keep = n_nights >= 5
+    numerator = draws @ weighted_magnitude[:, keep]
+    denominator = draws @ bin_weights[:, keep]
+    samples = np.divide(numerator, denominator, out=np.full_like(numerator, np.nan),
+                        where=denominator > 0)
+    low, high = np.nanpercentile(samples, [16, 84], axis=0)
+    mean = weighted_magnitude[:, keep].sum(axis=0) / bin_weights[:, keep].sum(axis=0)
+    return pd.DataFrame({
+        "phase": (np.arange(n_bins)[keep] + 0.5) / n_bins,
+        "mean_mag": mean, "p16_mag": low, "p84_mag": high, "n_nights": n_nights[keep],
+    })
 
 
-def compare_subsets(data, intervals):
-    atlas = data.station.isin(["T05", "T08", "M22", "W68"])
-    subsets = {"all": data, "ATLAS o": data.loc[atlas & data.band.eq("o")],
-               "ATLAS c": data.loc[atlas & data.band.eq("c")], "outside ATLAS": data.loc[~atlas],
-               "matched to DAMIT": data.loc[data.matched_damit],
-               "unmatched to DAMIT": data.loc[~data.matched_damit]}
-    records = []
-    for label, subset in subsets.items():
-        weight = weights(subset, "MPC + floor, nights")
-        for geometry, pole in POLES.items():
-            profile = Profile(subset, weight, design(subset), phase_offset(subset, pole))
-            best = {}
-            for family in ("24 h", "48 h"):
-                freq = intervals[family]
-                best[family] = ranked_minima(profile, freq, profile.grid(freq)[:, 1], ORDERS[1])[0]
-            for description, period in [("Best 24 h", best["24 h"][1]),
-                                        ("Best 48 h", best["48 h"][1]),
-                                        ("DAMIT period", 48.495),
-                                        ("Gaia astrometric candidate", 95.085)]:
-                score = profile.fit(24 / period, ORDERS[1])[0]
-                records.append(dict(sample=label, n=len(subset), geometry=geometry,
-                    candidate=description, period_h=period, score=score,
-                    rms_mag=np.sqrt(score / weight.sum())))
-    return pd.DataFrame(records)
-
-
-def write_diagnostics(output, data, intervals):
-    hold = pd.concat([forecast(data, "MPC + floor, nights", geo, intervals) for geo in POLES])
-    hold.to_csv(output / "held_seasons.csv", index=False)
-    summary = hold.groupby(["geometry", "family", "order"])[["score", "weight", "n"]].sum().reset_index()
-    summary["rms_mag"] = np.sqrt(summary.score / summary.weight)
-    summary.to_csv(output / "held_summary.csv", index=False)
-    compare_subsets(data, intervals).to_csv(output / "subsets.csv", index=False)
-    return summary
+def plot_binned_rotation(data, phase, magnitude, curves, reference, period, *, seed, bins_per_half=12):
+    """Plot independently binned short and long folds on one magnitude scale."""
+    night_codes, nights = pd.factorize(data.night)
+    point_weights = weights(data, "MPC + floor, nights")
+    rng = np.random.default_rng(seed)
+    draws = rng.multinomial(len(nights), np.full(len(nights), 1 / len(nights)), size=1000)
+    fig, axes = plt.subplots(2, 1, figsize=(8.2, 6.6), sharey=True, layout="constrained")
+    cycle = np.linspace(0, 1, 400)
+    station, band, angle = reference
+    folded = []
+    for ax, (fold_phase, fold_period, coef, n_bins, color, label) in zip(axes, [
+        (2 * phase % 1, period / 2, curves[0], bins_per_half, "#225d82", "One harmonic"),
+        (phase, period, curves[1], 2 * bins_per_half, "#ad432c", "Two harmonics"),
+    ], strict=True):
+        bins = phase_bin_means(fold_phase, magnitude, point_weights, night_codes, draws, n_bins)
+        folded.append(bins.assign(fold_period_h=fold_period))
+        curve = coef[0] + waves(cycle, 1.0, np.arange(1, len(coef) // 2 + 1)) @ coef[1:]
+        ax.plot(cycle, curve, color="#363636", lw=1.2, label=label)
+        ax.vlines(bins.phase, bins.p16_mag, bins.p84_mag, color=color, lw=1.1)
+        ax.scatter(bins.phase, bins.mean_mag, color=color, s=23, zorder=3, label="Binned measurements")
+        ax.set(title=f"Fold at {fold_period:.3f} h", xlabel="Fold phase", xlim=(0, 1),
+               ylabel=f"Adjusted {band} magnitude")
+        ax.grid(axis="y", color="#dedede", lw=0.6)
+        ax.legend(frameon=False)
+    axes[0].invert_yaxis()
+    fig.suptitle(f"ATLAS {station} {band} scale · distances 1 au · solar phase angle {angle:.1f}°")
+    return fig, pd.concat(folded, ignore_index=True)
