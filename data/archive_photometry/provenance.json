@@ -1,0 +1,15 @@
+{
+  "sha256": {
+    "mpc_7065_ades_2026-12-11.json.gz": "51242eafd9db61030542bf105bc94f4fefb6b616265ae897e5170f3d921b9ddf",
+    "dr4_7065_source.vot": "63a05bf0ae2bc738f4a0c13b614259dc8ff5ece00e8a610e4378920c62f7c226",
+    "linux_p1550p2650.440": "29915576d0a6555766b99485ac3056ee415e86df4fce282611c31afb329ad062",
+    "sb441-n16.bsp": "919d612ce3c72a78fc7158f9120156542d0f21e6b8b052e4c1339c759747fd90",
+    "A13081.lc.json": "0a35bd229b7b854d3d8d7d96571aa9c07655f3091cd6cf8beaa800bfadbd1704"
+  },
+  "dataset_sha256": "49df458d91b6d775fa93dad71d03801233e14eb8e5ee4a4a969484a21e86e459",
+  "n_native_magnitudes": 4560,
+  "n_positive_sigma": 2399,
+  "n_damit_matches": 1348,
+  "geometry_rms_phase_deg": 0.002941331925513372,
+  "geometry_rms_distance_correction_mag": 0.00012668858749633884
+}

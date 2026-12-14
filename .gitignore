@@ -3,3 +3,5 @@
 __pycache__/
 /.venv/
 .ipynb_checkpoints/
+/results/archive_photometry/
+/data/assist/
