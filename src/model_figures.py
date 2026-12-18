@@ -1,6 +1,5 @@
 """Publication figures for the pre-2018 Gaia training solutions."""
 from itertools import combinations
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
@@ -8,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from mass_centre import cells_for_mesh, minimum_contrast
-from physical_models import DIAMETER_KM, SHIFT, SPOT
+from physical_models import CONTACT, DIAMETER_KM, SHIFT, SPOT, UNIFORM
 from surface_hypotheses import read_damit_mesh, tangent_lobes
 
 
@@ -103,7 +102,7 @@ def draw_models(root):
     out = root / 'results/physical_models'
     fits = pd.read_csv(out / 'training_parameters.csv')
     fits = fits[fits.test == 'Forecast 2018–2019'].set_index('model')
-    contact = pd.read_csv(out / 'joint_contact_parameters.csv').query("test == 'Forecast 2018–2019'").iloc[0]
+    contact = fits.loc[CONTACT]
     mesh, (centres, normals, _) = read_damit_mesh(root / 'data/damit/19758', DIAMETER_KM)
     patch = fits.loc[SPOT]
     target = np.r_[fits.loc[SHIFT, ['com_x_km', 'com_y_km']].to_numpy(dtype=float), 0.]
@@ -166,15 +165,9 @@ def draw_predictions(out, ground, spin):
     from astropy.time import Time
 
     saved = pd.read_csv(out / 'gaia_withheld_predictions.csv')
-    sample = saved[saved.test == 'Four withheld blocks']
-    joint = pd.read_csv(out / 'joint_contact_predictions.csv')
-    keys = ['test', 'fold', 'transit_id']
-    contact = sample[sample.model == SHIFT].merge(joint, on=keys, validate='one_to_one')
-    contact['al_prediction_mas'] = contact.point_oc_mas - contact.AL_mas
-    contact['model'] = 'Contact joint shape'
-    data = pd.concat([sample, contact])
+    data = saved[saved.test == 'Four withheld blocks']
     styles = [(SHIFT, 'Displaced centre of mass', '#0072B2', 'o'),
-              ('Contact joint shape', 'Contact spheroids', '#D55E00', '^'),
+              (CONTACT, 'Contact spheroids', '#D55E00', '^'),
               (SPOT, 'Bright surface patch', '#008266', 's')]
     fig, axes = plt.subplots(3, 1, figsize=(7.2, 5.7), sharex=True, sharey=True, layout='constrained')
     for ax, (model, title, colour, marker) in zip(axes, styles, strict=True):
@@ -231,7 +224,6 @@ def draw_predictions(out, ground, spin):
     axes[0].scatter([],[],s=17,color='.25',label='Model bin mean')
     fig.legend(*axes[0].get_legend_handles_labels(),loc='outside upper center',ncols=3,frameon=False,fontsize=8)
     save_prediction(fig, out, 'ground_lightcurve_models')
-    return observed.series.nunique(), len(observed), observed.jd.min(), observed.jd.max()
 
 
 def save_prediction(fig, out, name):
@@ -240,5 +232,32 @@ def save_prediction(fig, out, name):
     plt.close(fig)
 
 
-if __name__ == "__main__":
-    draw_models(Path(__file__).resolve().parents[1])
+def draw_september(out, residuals):
+    """Show predictions at measured transit times without interpolating across visits."""
+    visits = list(residuals.groupby("visit"))
+    assert len(visits) == 2
+    fig, axes = plt.subplots(2, 2, figsize=(9, 5.2), sharex="col", sharey="row",
+                             layout="constrained")
+    for column, (_, block) in enumerate(visits):
+        top, bottom = axes[:, column]
+        t = block.days
+        observed = block["Point orbit"]
+        top.errorbar(t, observed, yerr=block.sigma_mas, fmt="o", ms=4, capsize=2,
+                     color="#252525", ecolor="#aaaaaa", label="Point-orbit O−C")
+        for model, label, colour, marker in [
+            (UNIFORM, "Uniform", "#C56616", "s"), (SHIFT, "Displaced centre of mass", "#006A91", "^")
+        ]:
+            top.plot(t, observed - block[model], marker=marker, ms=5, lw=1.3,
+                     color=colour, label=label)
+            bottom.plot(t, block[model], marker=marker, ms=5, lw=1.3, color=colour)
+        top.set_title(f"Visit {column + 1} · {len(block)} transits", fontsize=10)
+        for ax in (top, bottom):
+            ax.axhline(0, color=".72", lw=.7, zorder=0)
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.margins(x=.08, y=.1)
+    axes[0, 0].set_ylabel("Along-scan O−C (mas)")
+    axes[1, 0].set_ylabel("O−C minus prediction (mas)")
+    fig.supxlabel("Days since the first September transit (TCB)", fontsize=10)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center",
+               ncol=3, frameon=False, fontsize=9)
+    save_prediction(fig, out, "september_held_out")

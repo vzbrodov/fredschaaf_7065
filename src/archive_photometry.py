@@ -5,29 +5,25 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize_scalar
 from scipy.signal import find_peaks
-from scipy.spatial.transform import Rotation
 
 
-ORDERS = ((1,), (1, 2), (1, 2, 3, 4))
-FAMILIES = {"24 h": (23.8, 24.7), "48 h": (47.6, 49.4),
-            "73 h": (71.4, 74.1), "95 h": (94.7, 95.4), "97 h": (95.4, 98.8)}
-POLES = {"time only": None, "DAMIT 19758": (249, 43), "DAMIT 19759": (75, 26)}
+ORDERS = ((1,), (1, 2))
+FAMILIES = {"48 h": (47.6, 49.4)}
 FLOOR = 0.05
 
 
-def waves(time, frequency, harmonics, phase_offset=0.0):
-    phase = np.asarray(frequency)[..., None] * time + phase_offset
+def waves(time, frequency, harmonics):
+    phase = np.asarray(frequency)[..., None] * time
     angle = 2 * np.pi * phase[..., None] * harmonics
     return np.stack([np.cos(angle), np.sin(angle)], axis=-1).reshape(*angle.shape[:-1], -1)
 
 
 class Profile:
-    def __init__(self, data, weights, baseline, phase_offset=0.0):
+    def __init__(self, data, weights, baseline):
         self.time = data.time.to_numpy()
         self.magnitude = data.magnitude.to_numpy()
         self.weights = weights
         self.baseline = baseline
-        self.phase_offset = phase_offset
         self.root = np.sqrt(weights)
         u, singular, _ = np.linalg.svd(self.baseline * self.root[:, None], full_matrices=False)
         self.space = u[:, singular > singular[0] * max(self.baseline.shape) * np.finfo(float).eps]
@@ -39,7 +35,7 @@ class Profile:
         scores = np.empty((len(frequencies), len(orders)))
         for start in range(0, len(frequencies), 128):
             batch = frequencies[start:start + 128]
-            x = waves(self.time, batch, np.array(orders[-1]), self.phase_offset) * self.root[:, None]
+            x = waves(self.time, batch, np.array(orders[-1])) * self.root[:, None]
             x -= self.space @ (self.space.T @ x)
             gram = np.swapaxes(x, -1, -2) @ x
             rhs = np.swapaxes(x, -1, -2) @ self.y
@@ -51,8 +47,7 @@ class Profile:
         return scores
 
     def fit(self, frequency, harmonics):
-        design = np.column_stack([self.baseline, waves(self.time, frequency, np.array(harmonics),
-                                                       self.phase_offset)])
+        design = np.column_stack([self.baseline, waves(self.time, frequency, np.array(harmonics))])
         coefficients = np.linalg.lstsq(design * self.root[:, None], self.magnitude * self.root, rcond=None)[0]
         residuals = self.magnitude - design @ coefficients
         return np.sum(self.weights * residuals**2), coefficients, residuals
@@ -79,15 +74,14 @@ def ranked_minima(profile, frequencies, scores, harmonics):
     return ranked
 
 
-def prepared(path, *, all_reported_errors=False):
+def prepared(path, *, all_reported_errors=True):
     all_points = pd.read_csv(path, dtype={"station": str}).sort_values("emission_jd_tdb")
     usable = all_points.sigma_mag.gt(0) & np.isfinite(all_points.sigma_mag) & all_points.band.notna()
+    assert all_points.archive_id.is_unique
     if not all_reported_errors:
-        usable &= all_points["mode"].eq("CCD")
+        raise ValueError("Use the full sample with reported uncertainties")
     data = all_points.loc[usable].copy()
     data["calibration"] = data[["station", "band", "photcat"]].fillna("?").agg("/".join, axis=1)
-    if not all_reported_errors:
-        data = data.loc[data.groupby("calibration").sigma_mag.transform("size").ge(25)].copy()
     data["time"] = data.emission_jd_tdb - data.emission_jd_tdb.min()
     data["magnitude"] = data.m_1au_mag
     data["window"] = data.time.diff().gt(75).cumsum()
@@ -105,26 +99,13 @@ def design(data):
 
 def weights(data, label):
     variance = data.sigma_mag.to_numpy()**2
-    if label == "MPC":
-        return 1 / variance
     variance += FLOOR**2
     if label == "MPC + floor":
         return 1 / variance
+    if label != "MPC + floor, nights":
+        raise ValueError(label)
     counts = data.groupby(["calibration", "night"]).sigma_mag.transform("size").to_numpy()
     return 1 / (variance * counts)
-
-
-def phase_offset(data, pole):
-    if pole is None:
-        return np.zeros(len(data))
-    longitude, latitude = pole
-    frame = (Rotation.from_euler("x", 23.439291111, degrees=True)
-             * Rotation.from_euler("z", longitude, degrees=True)
-             * Rotation.from_euler("y", 90 - latitude, degrees=True))
-    sun = data[["sun_x", "sun_y", "sun_z"]].to_numpy()
-    observer = data[["observer_x", "observer_y", "observer_z"]].to_numpy()
-    bisector = frame.inv().apply(sun + observer)
-    return -np.arctan2(bisector[:, 1], bisector[:, 0]) / (2 * np.pi)
 
 
 def frequencies(lo, hi, span):
@@ -136,14 +117,13 @@ def plot_period_search(data, lower, upper):
     """Scan the same trial periods with one and two harmonics."""
     frequency = frequencies(lower, upper, data.time.max())
     profile = Profile(data, weights(data, "MPC + floor"), design(data))
-    orders = ORDERS[:2]
-    scores = profile.grid(frequency, orders=orders)
+    scores = profile.grid(frequency)
     periods = 24 / frequency
     fig, axes = plt.subplots(2, 1, figsize=(8.2, 5.5), sharex=True, sharey=True,
                              layout="constrained")
     results = []
     for column, (ax, harmonics, title) in enumerate(zip(
-        axes, orders, ("One harmonic", "Two harmonics"), strict=True
+        axes, ORDERS, ("One harmonic", "Two harmonics"), strict=True
     )):
         dof = len(data) - profile.space.shape[1] - 2 * len(harmonics)
         minima = ranked_minima(profile, frequency, scores[:, column], harmonics)[:3]
@@ -166,7 +146,8 @@ def plot_period_search(data, lower, upper):
 def forecast(data, weight_label, geometry, intervals):
     calibration = design(data)
     weight = weights(data, weight_label)
-    offset = phase_offset(data, POLES[geometry])
+    if geometry != "time only":
+        raise ValueError("This search fits elapsed time only")
     y = data.magnitude.to_numpy()
     time = data.time.to_numpy()
     records = []
@@ -177,27 +158,17 @@ def forecast(data, weight_label, geometry, intervals):
         train = ~candidate.to_numpy()
         if not held.any():
             continue
-        profile = Profile(data.loc[train], weight[train], calibration[train], offset[train])
+        profile = Profile(data.loc[train], weight[train], calibration[train])
         for family, freq in intervals.items():
-            scores = profile.grid(freq)
-            for index, harmonics in enumerate(ORDERS):
-                if len(harmonics) == 1:
-                    continue
-                _, period = ranked_minima(profile, freq, scores[:, index], harmonics)[0]
+            scores = profile.grid(freq, orders=((1, 2),))[:, 0]
+            _, period = ranked_minima(profile, freq, scores, (1, 2))[0]
+            for label, harmonics in ((family, (1, 2)), (family + ", even", (2,))):
                 _, coeff, _ = profile.fit(24 / period, harmonics)
-                wave = waves(time[held], 24 / period, np.array(harmonics), offset[held])
+                wave = waves(time[held], 24 / period, np.array(harmonics))
                 residual = y[held] - np.column_stack([calibration[held], wave]) @ coeff
-                records.append(dict(geometry=geometry, season=season, family=family,
-                    order=len(harmonics), period_h=period, n=int(held.sum()),
-                    score=np.sum(weight[held] * residual**2), weight=weight[held].sum()))
-                if family == "48 h" and len(harmonics) == 2:
-                    even = (2,)
-                    _, even_coeff, _ = profile.fit(24 / period, even)
-                    even_wave = waves(time[held], 24 / period, np.array(even), offset[held])
-                    residual = y[held] - np.column_stack([calibration[held], even_wave]) @ even_coeff
-                    records.append(dict(geometry=geometry, season=season, family="48 h, even",
-                        order=2, period_h=period, n=int(held.sum()),
-                        score=np.sum(weight[held] * residual**2), weight=weight[held].sum()))
+                records.append(dict(geometry=geometry, season=season, family=label,
+                                    order=2, period_h=period, n=int(held.sum()),
+                                    score=np.sum(weight[held] * residual**2), weight=weight[held].sum()))
     return pd.DataFrame(records)
 
 
@@ -224,7 +195,6 @@ def compare_rotation_halves(data):
               np.r_[reference_mag, full_coefficients[-4:]])
 
     held = forecast(data, "MPC + floor, nights", "time only", {"48 h": interval})
-    held = held.loc[held["order"].eq(2)]
     totals = held.groupby("family")[["score", "weight", "n"]].sum()
     comparison = []
     for family, score, n_harmonics, period_hours in [
@@ -237,7 +207,7 @@ def compare_rotation_halves(data):
             "held_rms_mag": np.sqrt(totals.at[family, "score"] / totals.at[family, "weight"]),
             "n_held": int(totals.at[family, "n"]),
         })
-    return pd.DataFrame(comparison), phase, adjusted, curves, (station, band, angle)
+    return pd.DataFrame(comparison), phase, adjusted, curves, (station, band, angle), held
 
 
 def phase_bin_means(phase, magnitude, point_weights, night_codes, draws, n_bins):

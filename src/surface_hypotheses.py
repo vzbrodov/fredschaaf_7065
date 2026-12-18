@@ -6,6 +6,9 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 
+DIAMETER_KM = 15.977  # Assumed volume-equivalent diameter for all templates.
+
+
 def read_damit_spin(path):
     """Read the DAMIT pole, period, epoch, initial phase and Lambert coefficient."""
     spin_line, epoch_line, scattering_line = path.read_text().splitlines()

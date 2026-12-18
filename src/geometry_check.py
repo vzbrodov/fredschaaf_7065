@@ -1,31 +1,22 @@
-"""Compare both published DAMIT shape and pole solutions on common Gaia splits.
+"""Compare the two DAMIT solutions on identical test transits."""
 
-Run `python src/geometry_check.py` from the repository root with the modelling
-dependencies installed. This uses the published mesh, spin and scattering law
-for each solution at the same 15.977 km volume-equivalent diameter.
-"""
-
-from pathlib import Path
-
-from astropy.table import Table
-import numpy as np
 import pandas as pd
 
 from physical_models import DIAMETER_KM, SHIFT, UNIFORM, fit_models, rms
-from surface_hypotheses import read_damit_mesh, read_damit_spin
+from surface_hypotheses import read_damit_mesh
 
 
-def compare_geometry(data, cache, spins, g, g_error, primary=None):
+def compare_geometry(data, cache, spins, g, g_error, primary):
     """Return pooled held-out scores and per-fold fits for both DAMIT models."""
     forecasts, parameters = [], []
     for model_id, (lon, lat, period, *_) in spins.items():
-        if model_id == 19758 and primary is not None:
+        if model_id == 19758:
             predictions, fits = primary
         else:
             triangles, surface = read_damit_mesh(data / "damit" / str(model_id), DIAMETER_KM)
             predictions, fits = fit_models(
                 cache, spins, triangles, surface, g, g_error,
-                single_body=(UNIFORM, SHIFT), contact=False, reference_model=model_id,
+                single_body=(UNIFORM, SHIFT), reference_model=model_id,
             )
         model_names = {f"Uniform DAMIT {model_id}": "Uniform", SHIFT: "Equatorial displacement"}
         predictions = predictions.assign(damit_model=model_id, model=predictions.model.map(model_names))
@@ -70,22 +61,3 @@ def write_tables(scores, folds, output):
     output.mkdir(parents=True, exist_ok=True)
     for name, table in (("scores", scores), ("folds", folds)):
         table.to_csv(output / f"gaia_geometry_{name}.csv", index=False, float_format="%.9g")
-
-
-def main():
-    root = Path(__file__).resolve().parents[1]
-    data = root / "data"
-    with np.load(data / "gaia_dr4_model_geometry.npz", allow_pickle=False) as saved:
-        cache = dict(saved)
-    archive = Table.read(data / "dr4_7065_observation-result.vot", use_names_over_ids=True).to_pandas()
-    photometry = archive.groupby("transit_id")[["g_mag_reduced", "g_flux", "g_flux_error"]].first()
-    photometry = photometry.loc[cache["transit_id"]]
-    g_error = 2.5 / np.log(10) * (photometry.g_flux_error / photometry.g_flux).to_numpy()
-    spins = {model: read_damit_spin(data / "damit" / str(model) / "spin.txt") for model in (19758, 19759)}
-    scores, folds = compare_geometry(data, cache, spins, photometry.g_mag_reduced.to_numpy(), g_error)
-    write_tables(scores, folds, root / "results" / "physical_models")
-    print(scores.to_string(index=False))
-
-
-if __name__ == "__main__":
-    main()

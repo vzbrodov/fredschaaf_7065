@@ -1,12 +1,18 @@
 """Fit local and wider families of tangent spheroids on training transits."""
 from itertools import product
+from types import SimpleNamespace
 
 import numpy as np
 from scipy.constants import G
 from scipy.stats import qmc
 
-from physical_models import CONTACT_PERIODS, DIAMETER_KM
-from surface_hypotheses import contact_pose, flattened_contact, spin_frame
+from surface_hypotheses import (
+    DIAMETER_KM, contact_density_floor, contact_pose, contact_predictions,
+    flattened_contact, spin_frame,
+)
+
+
+CONTACT_PERIODS = (48.495, 95.085, 96.990)
 
 
 def compression_density(q, thickness, period, seed, power=18):
@@ -45,7 +51,7 @@ def select_shape(seeds, spin, times, vectors, scan, weights, loss):
                                  DIAMETER_KM, spin[-1], q, ratio, thickness, 2048 if full else 256)
 
     finalists = []
-    for seed in seeds.itertuples():
+    for seed in seeds:
         trials = []
         for dl, db, dp, thickness in product((-20, 0, 20), (-15, 0, 15), (-15, 0, 15), (1., .85, .70, .55)):
             params = (seed.period_h, (seed.pole_lon_deg + dl) % 360,
@@ -103,3 +109,85 @@ def select_expanded_shape(incumbent, spin, times, vectors, scan, weights, loss, 
             mag, al = render(period, params, True)
             ranked.append((score((mag, al)), (period, *params), mag, al))
     return min(ranked, key=lambda trial: trial[0])
+
+
+def sphere_seed(period, poles, spin, emission, geometry, scan, average, loss):
+    ratios = (.4, .65, 1., 1.55, 2.5)
+    epoch, lambert = spin[3], spin[-1]
+    representative = average.argmax(axis=1)
+    short_emission = emission[representative]
+    short_geometry = tuple(vector[representative] for vector in geometry)
+    short_scan = scan[representative]
+    transit_identity = np.eye(len(average))
+
+    def evaluate(grid, facets, times, vectors, projection, reducer):
+        for pole, phase, radii in grid:
+            pose = contact_pose(pole, period, phase, times, epoch, spin_frame)
+            for q, mag, al in contact_predictions(
+                pose, vectors, projection, reducer, DIAMETER_KM, lambert, radii, ratios, facets,
+            ):
+                scores = loss(mag, al)
+                k = int(np.argmin(scores))
+                yield scores[k], pole, phase, q, k
+
+    grid = [(pole, phase, (.4, .6, .8, 1.)) for pole, phase in product(poles, np.arange(0., 360., 30.))]
+    coarse = sorted(evaluate(grid, 256, short_emission, short_geometry, short_scan, transit_identity),
+                    key=lambda item: item[0])
+    fine = set()
+    for _, pole, phase, q, *_ in coarse[:2]:
+        radii = tuple(np.unique(np.round(np.clip(q + np.array([-.1, 0., .1]), .4, 1.), 2)))
+        fine.update((pole, (phase + dphase) % 360, radii) for dphase in (-10., -5., 0., 5., 10.))
+    refined = sorted(evaluate(sorted(fine), 512, short_emission, short_geometry, short_scan, transit_identity),
+                     key=lambda item: item[0])
+    final_grid = [(pole, phase, (q,)) for _, pole, phase, q, *_ in refined[:2]]
+    _, pole, phase, q, k = min(
+        evaluate(final_grid, 2048, emission, geometry, scan, average), key=lambda item: item[0],
+    )
+    return SimpleNamespace(period_h=period, pole_lon_deg=pole[0], pole_lat_deg=pole[1],
+                           phase_deg=phase, radius_ratio=q, reflectance_ratio=ratios[k])
+
+
+def check_contact_geometry(geometry, spin):
+    """Check half-turn symmetry, spherical rendering and the analytic density limit."""
+    # Geometry check: two equal, equally reflecting spheres repeat after a half turn.
+    lon, lat, period, epoch, _, lambert = spin
+    sample = slice(0, 12)
+    times = geometry["emission_jd_tdb"][0, sample]
+    directions = geometry["sunward"][0, sample], geometry["observerward"][0, sample]
+    scan = geometry["scan_mas_per_km"][0, sample]
+    symmetric = []
+    for phase in (0., 180.):
+        pose = contact_pose((lon, lat), period, phase, times, epoch, spin_frame)
+        _, magnitude, al = next(contact_predictions(
+            pose, directions, scan, None, DIAMETER_KM, lambert, (1.,), (1.,), 256,
+        ))
+        symmetric.append(np.column_stack([magnitude, al]))
+    np.testing.assert_allclose(symmetric[0], symmetric[1], atol=1e-10)
+
+    # The spheroid solver must recover the sphere solver at c/a = 1.
+    for q, ratio in ((1., 1.), (.9, 1.), (.6, 1.55)):
+        _, magnitude, al = next(contact_predictions(
+            pose, directions, scan, None, DIAMETER_KM, lambert, (q,), (ratio,), 256,
+        ))
+        sphere_limit = flattened_contact(
+            pose, directions, scan, None, DIAMETER_KM, lambert, q, ratio, 1., 256,
+        )
+        np.testing.assert_allclose((magnitude.ravel(), al.ravel()), sphere_limit, atol=1e-12)
+    assert np.isclose(compression_density(.8, 1., period, 7065),
+                      contact_density_floor(.8, period), rtol=.01)
+
+
+def select_contact(spins, times, vectors, scan, weights, loss):
+    """Select one tangent-lobe model using the fold's joint training loss."""
+    poles = [(lon, lat + change) for lon, lat, *_ in spins.values() for change in (0., -20., 20.)]
+    inputs = spins[19758], times, vectors, scan, weights, loss
+    seeds = [sphere_seed(period, poles, *inputs) for period in CONTACT_PERIODS]
+    local = select_shape(seeds, *inputs)
+    score, fitted, mag, al = select_expanded_shape(local, *inputs)
+    assert score <= local[0]
+    period, lon, lat, phase, q, ratio, thickness = fitted
+    floors = [compression_density(q, thickness, period, seed) for seed in range(7065, 7069)]
+    details = dict(period_h=period, pole_lon_deg=lon, pole_lat_deg=lat, phase_deg=phase,
+                   radius_ratio=q, reflectance_ratio=ratio, c_over_a=thickness,
+                   density_floor_kg_m3=np.mean(floors), integration_sd_kg_m3=np.std(floors, ddof=1))
+    return mag, al, details

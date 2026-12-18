@@ -48,14 +48,12 @@ def propagate_fpr_state(
     asteroids_path: str | Path,
     light_time_iterations: int = 3,
     observer_positions_are_tcb: bool = True,
-    solar_light_deflection_mode: str = "absolute",
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return light-time-corrected model RA/Dec and emission JD(TDB).
 
     The returned direction is geometric in ICRF from Gaia at reception to the
     asteroid at emission. Relativistic aberration is already removed from FPR
-    coordinates. Solar light deflection follows ``solar_light_deflection_mode``;
-    the FPR RA/Dec include this effect, so the default applies it to the model.
+    coordinates. Apply solar light deflection for a finite-distance source.
     """
     import assist
     import rebound
@@ -108,42 +106,20 @@ def propagate_fpr_state(
     direction = asteroid - gaia_tdb
     distance = np.linalg.norm(direction, axis=1)
     unit = direction / distance[:, None]
-    if solar_light_deflection_mode not in {"absolute", "differential", "none"}:
-        raise ValueError("solar_light_deflection_mode must be absolute, differential, or none")
-    if solar_light_deflection_mode != "none":
-        import erfa
 
-        sun_positions = np.empty_like(gaia_tdb)
-        for index, jd_tdb in enumerate(epochs_tdb):
-            sun = ephem.get_particle("Sun", float(jd_tdb - ephem.jd_ref))
-            sun_positions[index] = sun.xyz
-        sun_to_source = asteroid - sun_positions
-        sun_to_source /= np.linalg.norm(sun_to_source, axis=1)[:, None]
-        sun_to_observer = gaia_tdb - sun_positions
-        observer_distance = np.linalg.norm(sun_to_observer, axis=1)
-        sun_to_observer /= observer_distance[:, None]
-        geometric_unit = unit.copy()
-        finite_deflected = erfa.ld(
-            1.0,
-            geometric_unit,
-            sun_to_source,
-            sun_to_observer,
-            observer_distance,
-            1e-6,
-        )
-        if solar_light_deflection_mode == "absolute":
-            unit = finite_deflected
-        else:
-            infinite_deflected = erfa.ld(
-                1.0,
-                geometric_unit,
-                geometric_unit,
-                sun_to_observer,
-                observer_distance,
-                1e-6,
-            )
-            unit = finite_deflected - (infinite_deflected - geometric_unit)
-        unit /= np.linalg.norm(unit, axis=1)[:, None]
+    import erfa
+
+    sun_positions = np.empty_like(gaia_tdb)
+    for index, jd_tdb in enumerate(epochs_tdb):
+        sun = ephem.get_particle("Sun", float(jd_tdb - ephem.jd_ref))
+        sun_positions[index] = sun.xyz
+    sun_to_source = asteroid - sun_positions
+    sun_to_source /= np.linalg.norm(sun_to_source, axis=1)[:, None]
+    sun_to_observer = gaia_tdb - sun_positions
+    observer_distance = np.linalg.norm(sun_to_observer, axis=1)
+    sun_to_observer /= observer_distance[:, None]
+    unit = erfa.ld(1.0, unit, sun_to_source, sun_to_observer, observer_distance, 1e-6)
+    unit /= np.linalg.norm(unit, axis=1)[:, None]
     ra = np.rad2deg(np.arctan2(unit[:, 1], unit[:, 0])) % 360.0
     dec = np.rad2deg(np.arcsin(unit[:, 2]))
     return ra, dec, emission_tdb
