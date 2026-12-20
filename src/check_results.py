@@ -74,10 +74,12 @@ def check_tables():
     epochs = archive.epoch_tcb[archive.epoch_tcb.between(start, start + 10)]
     np.testing.assert_array_equal(window.index, epochs.index)
     check(window.days, epochs - start, "September epochs", atol=1e-8)
+    check(window.al_formal_sigma_mas, archive.loc[window.index, "al_formal_sigma_mas"],
+          "September random transit errors", atol=1e-8)
     september = pd.read_csv(models / "september_component.csv").set_index("model")
     check(september.period_h, round(fits.loc["Best fit", "period_h"], 3), "September period", atol=1e-8)
     check(september.loc[["Point orbit", "Displaced centre of mass"], "semiamplitude_mas"],
-          [2.15827, .73053], "September projection")
+          [2.20415, .77283], "September projection")
     influence = pd.read_csv(models / "training_visit_influence.csv").set_index(["test", "omitted"])
     check(influence.loc[("Four blocks", 1), "delta_mas"], .15364, "First visit")
 

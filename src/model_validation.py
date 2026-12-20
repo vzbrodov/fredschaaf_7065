@@ -61,13 +61,13 @@ def paired_visits(predictions, output, seed=706503, draws=5000):
 
 
 def september_projection(geometry, predictions, output, period_h=47.731):
-    """Measure the remaining component at the archived window's fitted frequency."""
+    """Fit the September harmonic with the archive search's random transit errors."""
     times = geometry["transit_tcb_days"]
     start = times[geometry["transit_id"] == 38268772286488863].item()
     window = (times >= start) & (times <= start + 10)
     assert window.sum() == 15 and geometry["held"][0, window].all()
     ids = geometry["transit_id"][window]
-    sigma = np.hypot(geometry["al_sigma_mas"][window], 1.)
+    sigma = geometry["al_formal_sigma_mas"][window]
     sample = predictions.query("test == 'Four withheld blocks' and fold == 1")
     blocks = {label: group.set_index("transit_id").loc[ids] for label, group in sample.groupby("model")}
     residuals = pd.DataFrame({"Point orbit": blocks[UNIFORM].point_oc_mas})
@@ -80,7 +80,9 @@ def september_projection(geometry, predictions, output, period_h=47.731):
                            semiamplitude_mas=fit["amplitude_mas"]))
     scores = pd.DataFrame(scores)
     residuals["days"] = times[window] - start
-    residuals["sigma_mas"] = sigma
+    # The plot retains the physical model's uncertainties, including the 1 mas floor.
+    residuals["sigma_mas"] = np.hypot(geometry["al_sigma_mas"][window], 1.)
+    residuals["al_formal_sigma_mas"] = sigma
     residuals["visit"] = geometry["visit"][window]
     residuals.to_csv(output / "september_test_transits.csv")
     scores.to_csv(output / "september_component.csv", index=False)

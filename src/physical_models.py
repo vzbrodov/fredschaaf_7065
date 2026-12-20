@@ -8,6 +8,7 @@ import pandas as pd
 
 from contact_search import check_contact_geometry, select_contact
 from mass_centre import cells_for_mesh, minimum_contrast
+from prepare_model_geometry import along_scan_variance
 from surface_hypotheses import (
     DIAMETER_KM, bright_patch_predictions, contact_pose,
     flattened_contact, read_damit_mesh, read_damit_spin, sphere_directions, spin_frame, uniform_surface,
@@ -32,6 +33,9 @@ def load_inputs(data):
     np.testing.assert_array_equal(accepted.observation_id, geometry["ccd_id"])
     np.testing.assert_allclose(geometry["ccd_weights"] @ accepted.al_orbit_residual,
                                geometry["archive_oc_mas"], atol=1e-10)
+    # Propagate only independent CCD errors for the September harmonic fit.
+    random_variance = along_scan_variance(accepted, "random")
+    geometry["al_formal_sigma_mas"] = np.sqrt(geometry["ccd_weights"]**2 @ random_variance)
     held = geometry["held"]
     np.testing.assert_array_equal(held[:4].sum(axis=0), 1)
     for mask in held:
