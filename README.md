@@ -47,6 +47,30 @@ are near 48.4951 and 48.5536 h. `phase_fold.pdf` and `phase_fold.csv` show
 the fold relative to the Sun–Gaia bisector, with phases in cycles and
 emission times in JD (TDB).
 
+The MPC notebook uses the same Python 3.14 environment and dependency versions
+as the Gaia photometry notebook above. Run the following from the repository root.
+
+```bash
+python -m pip install -r requirements-gaia.txt
+mkdir -p results/executed
+export OPENBLAS_NUM_THREADS=1
+python -m nbconvert --execute --to notebook --ExecutePreprocessor.timeout=600 --output-dir=results/executed archive_photometry.ipynb
+```
+
+The MPC notebook retains the 4–100 h time-only search. Sections 6–7 use
+[src/mpc_view.py](src/mpc_view.py) and [src/mpc_aliases.py](src/mpc_aliases.py)
+for a restricted 47.6–49.4 h comparison. See `results/mpc_view/comparison.csv`
+and `survey_check.csv` for seasonal predictions and competing minima.
+The notebook writes the period search and folds to
+`results/archive_photometry/archive_period_search_4_to_100_h.pdf` and
+`results/archive_photometry/archive_phase_folds.pdf` (night resampling seed 7065).
+The figure in `results/mpc_view/mpc_view.pdf` compares predictions for 2,226
+withheld measurements and the two local fits. The weighted prediction RMS
+falls from 0.19728 to 0.09965 mag with viewing geometry. In the restricted
+search the full MPC sample favours 48.5547 h over 48.4951 h. The ordering
+reverses for the night-weighted ATLAS subset. Each fit assumes half-turn
+symmetry in the viewing model. No Gaia magnitudes enter the MPC sample.
+
 ## Inputs and optional reconstruction
 
 * [DAMIT light curves](https://damit.cuni.cz/projects/damit/LightCurves/exportAllForAsteroid/13081/json/A13081.lc.json)
