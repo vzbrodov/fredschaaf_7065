@@ -6,8 +6,46 @@
 | --- | --- | --- |
 | [1. DAMIT](damit_photometry.ipynb) | How does the brightness repeat change with survey selection and weighting? | `damit_weight_sensitivity.csv`, `damit_held_nights.csv` |
 | [2. MPC](archive_photometry.ipynb) | Can the data distinguish two halves of a rotation? | In `archive_photometry/` see `period_search_4_to_100_h_minima.csv`, `fold_model_comparison.csv` and `mpc_season_scores.csv` |
+| [Gaia DR4 photometry](gaia_photometry.ipynb) | Which rotation periods fit Gaia G as the viewing geometry changes? | In `gaia_photometry/` see `minima.csv`, `rotation.pdf` and `phase_fold.csv` |
 | [3. Archived Gaia O−C](gaia_dr4_liberato.ipynb) | Which sinusoid best fits the September 2015 window? | `gaia_transits.csv`, `gaia_dr4_september_2015_fits.csv` |
 | [4. Physical models](physical_models.ipynb) | How well do models fitted on other epochs predict September and the full arc? | In `physical_models/` see `article_model_scores.csv`, `september_held_out.pdf`, `september_component.csv` and `training_visit_influence.csv` |
+
+## Reproduce the photometric checks
+
+The Gaia photometry notebook ran under Python 3.14 with the versions in
+[requirements-gaia.txt](requirements-gaia.txt). From the repository root, run
+
+```bash
+python -m pip install -r requirements-gaia.txt
+mkdir -p results/executed
+export OPENBLAS_NUM_THREADS=1
+python -m nbconvert --execute --to notebook --ExecutePreprocessor.timeout=600 --output-dir=results/executed gaia_photometry.ipynb
+```
+
+The only required project files besides the notebook and dependencies are
+[the DR4 observation table](data/dr4_7065_observation-result.vot) and
+[the helper module](src/gaia_photometry.py). The notebook checks the snapshot
+hash and uses one G magnitude per transit. It reconstructs approximate geometry
+from the observed directions, distances inferred from the magnitude reduction
+and Gaia positions. The archive query is below.
+
+The [transit CSV](data/gaia_photometry.csv) is derived from the DR4 table
+(ESA/Gaia/DPAC, [credits](https://www.cosmos.esa.int/web/gaia-users/credits),
+[CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/)).
+We group 627 CCD rows by `transit_id` and omit one of 78 transits without
+a reduced magnitude. Read IDs as integers or strings. `epoch_tcb_days` is
+the median reception epoch in TCB days since JD 2455197.5. `g_mag` and
+`g_mag_reduced` are the archive G and distance-reduced G magnitudes.
+`formal_mag` is the propagated flux uncertainty in magnitudes.
+
+The notebook regenerates the CSV under `results/gaia_photometry/`. Check it with
+`cmp data/gaia_photometry.csv results/gaia_photometry/gaia_photometry.csv`.
+In that directory, `full_arc.pdf` shows the observations and `rotation.pdf`
+shows the search. `minima.csv` lists periods in hours and trial equatorial
+pole coordinates in degrees. The two lowest minima under half-turn symmetry
+are near 48.4951 and 48.5536 h. `phase_fold.pdf` and `phase_fold.csv` show
+the fold relative to the Sun–Gaia bisector, with phases in cycles and
+emission times in JD (TDB).
 
 ## Inputs and optional reconstruction
 
